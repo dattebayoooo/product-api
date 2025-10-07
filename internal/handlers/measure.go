@@ -31,13 +31,19 @@ func GetMeasures(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&m.ID, &m.Name); err != nil {
 			http.Error(w, "Fail scan measure: "+err.Error(), http.StatusInternalServerError)
 			return
-		} else {
-			measures = append(measures, m)
 		}
+		measures = append(measures, m)
+	}
+	if err = rows.Err(); err != nil {
+		http.Error(w, "err iterating measures "+err.Error(), http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(measures)
+	if err := json.NewEncoder(w).Encode(measures); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func GetMeasure(w http.ResponseWriter, r *http.Request) {
@@ -63,11 +69,13 @@ func GetMeasure(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(measure)
+	if err := json.NewEncoder(w).Encode(measure); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func CreateMeasure(w http.ResponseWriter, r *http.Request) {
-	var request models.MeasureRequest
+	var request models.Measure
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
@@ -97,7 +105,9 @@ func CreateMeasure(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func UpdateMeasure(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +118,7 @@ func UpdateMeasure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request models.MeasureRequest
+	var request models.Measure
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
@@ -132,7 +142,12 @@ func UpdateMeasure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "failed get rowsAffected: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	if rowsAffected == 0 {
 		http.Error(w, "Measure not found", http.StatusNotFound)
 		return
@@ -162,7 +177,12 @@ func DeleteMeasure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "failed get rowsAffected: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	if rowsAffected == 0 {
 		http.Error(w, "Measure not found", http.StatusNotFound)
 		return

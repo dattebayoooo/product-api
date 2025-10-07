@@ -18,7 +18,7 @@ func GetProducts(w http.ResponseWriter, r *http.Request) {
 	}
 	defer db.Close()
 
-	rows, err := db.Query("SELECT id, name, quantity, unit_coast, measure FROM products ORDER BY id")
+	rows, err := db.Query("SELECT id, name, quantity, unit_cost, measure_id FROM products ORDER BY id")
 	if err != nil {
 		http.Error(w, "Failed query products: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -34,9 +34,16 @@ func GetProducts(w http.ResponseWriter, r *http.Request) {
 		}
 		products = append(products, p)
 	}
+	if err = rows.Err(); err != nil {
+		http.Error(w, "err iterating products "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(products)
+	if err := json.NewEncoder(w).Encode(products); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func GetProduct(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +64,7 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 	var product models.Product
 
 	err = db.QueryRow(
-		"SELECT id, name, quantity, unit_coast, measure FROM products WHERE id = $1",
+		"SELECT id, name, quantity, unit_cost, measure_id FROM products WHERE id = $1",
 		id,
 	).Scan(&product.ID, &product.Name, &product.Quantity, &product.UnitCost, &product.Measure)
 
@@ -67,11 +74,14 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(product)
+	if err := json.NewEncoder(w).Encode(product); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func CreateProduct(w http.ResponseWriter, r *http.Request) {
-	var request models.ProductRequest
+	var request models.Product
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid json: "+err.Error(), http.StatusBadRequest)
@@ -100,7 +110,7 @@ func CreateProduct(w http.ResponseWriter, r *http.Request) {
 
 	var id int
 	err = db.QueryRow(
-		"INSERT INTO products (name, quantity, unit_coast, measure) VALUES ($1, $2, $3, $4) RETURNING id",
+		"INSERT INTO products (name, quantity, unit_cost, measure_id) VALUES ($1, $2, $3, $4) RETURNING id",
 		request.Name, request.Quantity, request.UnitCost, request.Measure,
 	).Scan(&id)
 
@@ -113,7 +123,9 @@ func CreateProduct(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		http.Error(w, "Failed to encode response: "+err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func UpdateProduct(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +136,7 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request models.ProductRequest
+	var request models.Product
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid json: "+err.Error(), http.StatusBadRequest)
 		return
@@ -151,7 +163,7 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	defer db.Close()
 
 	result, err := db.Exec(
-		"UPDATE products SET name = $1, quantity = $2, unit_coast = $3, measure = $4 WHERE id = $5",
+		"UPDATE products SET name = $1, quantity = $2, unit_cost = $3, measure_id = $4 WHERE id = $5",
 		request.Name, request.Quantity, request.UnitCost, request.Measure, id,
 	)
 
@@ -160,7 +172,12 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "failed get rowsAffected: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	if rowsAffected == 0 {
 		http.Error(w, "product not found", http.StatusNotFound)
 		return
@@ -190,7 +207,12 @@ func DeleteProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, _ := result.RowsAffected()
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "failed get rowsAffected: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	if rowsAffected == 0 {
 		http.Error(w, "Product not found", http.StatusNotFound)
 		return

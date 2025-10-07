@@ -11,8 +11,8 @@ CREATE TABLE products (
     id SERIAL PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity >= 0),
-    unit_coast DECIMAL(10,2) NOT NULL CHECK (unit_coast >= 0),
-    measure INTEGER REFERENCES measures(id) ON DELETE RESTRICT
+    unit_cost DECIMAL(10,2) NOT NULL CHECK (unit_cost >= 0),
+    measure_id INTEGER REFERENCES measures(id) ON DELETE RESTRICT
 );
 
 INSERT INTO measures (name) VALUES 
